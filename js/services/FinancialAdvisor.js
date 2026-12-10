@@ -38,9 +38,23 @@ class FinancialAdvisor {
     const netSavings = totalIncome - totalExpense;
     const savingsRate = totalIncome > 0 ? Math.round((netSavings / totalIncome) * 100) : 0;
 
-    const assets = accounts
-      .filter((a) => (a instanceof BankAccount || a instanceof AssociationAccount) && a.includeInNetWorth)
+    const bankAccounts = accounts.filter((a) => a instanceof BankAccount);
+    const bankCRC = bankAccounts
+      .filter((a) => a.currency === 'CRC')
+      .reduce((sum, a) => sum + a.balance, 0);
+    const bankUSD = bankAccounts
+      .filter((a) => a.currency === 'USD')
+      .reduce((sum, a) => sum + a.balance, 0);
+
+    const bankLiquid = bankAccounts
+      .filter((a) => a.includeInNetWorth)
       .reduce((sum, a) => sum + this._toPrimary(a.balance, a.currency, settings), 0);
+
+    const associationTotal = accounts
+      .filter((a) => a instanceof AssociationAccount && a.includeInNetWorth)
+      .reduce((sum, a) => sum + this._toPrimary(a.balance, a.currency, settings), 0);
+
+    const assets = bankLiquid + associationTotal;
 
     const cardDebt = accounts
       .filter((a) => a instanceof CreditCardAccount && a.includeInNetWorth)
@@ -59,7 +73,7 @@ class FinancialAdvisor {
     this._evaluateAssociations(insights, accounts, settings);
     this._evaluatePlans(insights, plans);
     this._evaluateBudgets(insights, categories, monthTx, txCurrency, settings);
-    this._evaluateLiquidity(insights, assets, debt);
+    this._evaluateLiquidity(insights, bankLiquid, debt);
 
     if (insights.length === 0) {
       insights.push({
@@ -80,6 +94,10 @@ class FinancialAdvisor {
       totalExpense,
       netSavings,
       savingsRate,
+      bankCRC,
+      bankUSD,
+      bankLiquid,
+      associationTotal,
       assets,
       cardDebt,
       plansDebt,
@@ -144,11 +162,12 @@ class FinancialAdvisor {
         });
       }
 
-      if (card.pointsBalance >= 1000) {
+      const cashVal = card.getPointsCashValue();
+      if (cashVal >= 1000 || card.pointsBalance >= 1000) {
         insights.push({
           level: 'tip',
-          title: `${card.pointsBalance.toLocaleString()} ${card.pointsName} acumulados en ${card.name}`,
-          detail: 'Puedes canjear tus puntos o aplicarlos al saldo antes de su vencimiento.'
+          title: `${card.pointsBalance.toLocaleString('es-CR', { maximumFractionDigits: 2 })} ${card.pointsName} en ${card.name} (≈ ${cashVal.toLocaleString('es-CR', { maximumFractionDigits: 2 })} ${card.currency})`,
+          detail: 'Puedes canjear tus puntos/cashback o aplicarlos al saldo antes de su vencimiento.'
         });
       }
     });

@@ -330,7 +330,7 @@ class FinanceApp {
     if (!(card instanceof CreditCardAccount)) return;
     card.adjustPoints(delta);
     await this.db.put('accounts', card);
-    this.showToast(`Puntos actualizados: ${card.pointsBalance.toLocaleString()}`);
+    this.showToast(`Puntos actualizados: ${card.pointsBalance.toLocaleString('es-CR', { maximumFractionDigits: 2 })}`);
     this.renderCurrentView();
   }
 
@@ -534,6 +534,22 @@ class FinanceApp {
       this.showToast(`Restaurado: ${summary.accounts} cuentas y ${summary.transactions} movimientos`);
     } catch (err) {
       this.showToast(err.message || 'Error al restaurar respaldo');
+    }
+  }
+
+  async refreshAppCache() {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update()));
+      }
+      location.reload();
+    } catch (_) {
+      location.reload();
     }
   }
 

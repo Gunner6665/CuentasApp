@@ -15,20 +15,37 @@ class DashboardView extends BaseView {
     const trendSeries = this._buildSixMonthSeries(state);
     const topInsight = report.insights[0];
 
+    const hasMultiBank = report.bankCRC !== 0 && report.bankUSD !== 0;
+
     return `
       <section class="card hero-balance">
         <div class="hero-label">
-          <span>Patrimonio Neto (${report.primaryCurrency})</span>
+          <span>Disponible Real · Bancos y Efectivo (${report.primaryCurrency})</span>
           <span>TC: ₡${state.settings.exchangeRate || 510}/$1</span>
         </div>
-        <div class="hero-amount">${this.formatMoney(report.netWorth)}</div>
+        <div class="hero-amount" style="margin-bottom:${hasMultiBank ? '2px' : '12px'};">
+          ${this.formatMoney(report.bankLiquid)}
+        </div>
+        ${hasMultiBank ? `
+          <div class="item-sub" style="color:rgba(255,255,255,0.78); margin-bottom:10px;">
+            Colones: ${this.formatMoney(report.bankCRC, 'CRC')} · Dólares: ${this.formatMoney(report.bankUSD, 'USD')}
+          </div>
+        ` : ''}
         <div class="kpi-grid">
           <div class="kpi-box">
-            <span class="kpi-title">Activos (Bancos + Asoc.)</span>
-            <span class="kpi-value" style="color:#6ee7b7;">${this.formatMoney(report.assets)}</span>
+            <span class="kpi-title">Patrimonio Neto</span>
+            <span class="kpi-value" style="color:#93c5fd;">${this.formatMoney(report.netWorth)}</span>
           </div>
           <div class="kpi-box">
-            <span class="kpi-title">Deudas (Tarjetas + Planes)</span>
+            <span class="kpi-title">Asociación Solidarista</span>
+            <span class="kpi-value" style="color:#6ee7b7;">${this.formatMoney(report.associationTotal)}</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-title">Total Activos</span>
+            <span class="kpi-value">${this.formatMoney(report.assets)}</span>
+          </div>
+          <div class="kpi-box">
+            <span class="kpi-title">Deudas (Tarjetas + Cuotas)</span>
             <span class="kpi-value" style="color:#fca5a5;">${this.formatMoney(report.debt)}</span>
           </div>
         </div>

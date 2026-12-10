@@ -86,7 +86,7 @@ class BaseView {
 
     const sign = tx instanceof IncomeTransaction ? '+' : tx instanceof ExpenseTransaction ? '-' : '';
     const pointsTag = tx.pointsEarned > 0
-      ? `<div class="item-sub" style="color: var(--purple);">+${tx.pointsEarned} pts</div>`
+      ? `<div class="item-sub" style="color: var(--purple);">+${tx.pointsEarned.toLocaleString('es-CR', { maximumFractionDigits: 2 })} pts</div>`
       : '';
 
     return `

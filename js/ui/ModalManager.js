@@ -69,7 +69,7 @@ class ModalManager {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Monto</label>
-            <input type="number" step="0.01" min="0.01" required inputmode="decimal"
+            <input type="number" step="any" min="0.01" required inputmode="decimal"
               id="txAmountInput" class="form-control" value="${existing ? existing.amount : ''}" placeholder="0.00" />
           </div>
           <div class="form-group">
@@ -221,7 +221,7 @@ class ModalManager {
             </div>
             <div class="form-group">
               <label class="form-label">Saldo actual</label>
-              <input type="number" step="0.01" inputmode="decimal" id="bankBalanceInput" class="form-control"
+              <input type="number" step="any" inputmode="decimal" id="bankBalanceInput" class="form-control"
                 value="${existing && kind === 'bank' ? existing.balance : 0}" />
             </div>
           </div>
@@ -239,19 +239,19 @@ class ModalManager {
             </div>
             <div class="form-group">
               <label class="form-label">Capital actual</label>
-              <input type="number" step="0.01" min="0" inputmode="decimal" id="assocBalanceInput" class="form-control"
+              <input type="number" step="any" min="0" inputmode="decimal" id="assocBalanceInput" class="form-control"
                 value="${existing && kind === 'association' ? existing.balance : 0}" />
             </div>
           </div>
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Interés / Rendimiento anual (%)</label>
-              <input type="number" step="0.1" min="0" inputmode="decimal" id="assocRateInput" class="form-control"
+              <input type="number" step="any" min="0" inputmode="decimal" id="assocRateInput" class="form-control"
                 value="${existing && kind === 'association' ? existing.annualInterestRate : 6.5}" />
             </div>
             <div class="form-group">
               <label class="form-label">Aporte mensual</label>
-              <input type="number" step="0.01" min="0" inputmode="decimal" id="assocMonthlyInput" class="form-control"
+              <input type="number" step="any" min="0" inputmode="decimal" id="assocMonthlyInput" class="form-control"
                 value="${existing && kind === 'association' ? existing.monthlyContribution : 0}" />
             </div>
           </div>
@@ -261,12 +261,12 @@ class ModalManager {
           <div class="form-row">
             <div class="form-group">
               <label class="form-label">Límite de crédito</label>
-              <input type="number" step="0.01" min="0" inputmode="decimal" id="cardLimitInput" class="form-control"
+              <input type="number" step="any" min="0" inputmode="decimal" id="cardLimitInput" class="form-control"
                 value="${existing && kind === 'credit_card' ? existing.creditLimit : 500000}" />
             </div>
             <div class="form-group">
               <label class="form-label">Deuda actual</label>
-              <input type="number" step="0.01" min="0" inputmode="decimal" id="cardDebtInput" class="form-control"
+              <input type="number" step="any" min="0" inputmode="decimal" id="cardDebtInput" class="form-control"
                 value="${existing && kind === 'credit_card' ? existing.balance : 0}" />
             </div>
           </div>
@@ -282,30 +282,57 @@ class ModalManager {
                 value="${existing && kind === 'credit_card' ? existing.dueDay : 5}" />
             </div>
           </div>
+
           <div class="form-row">
             <div class="form-group">
-              <label class="form-label">Nombre de puntos</label>
+              <label class="form-label">Programa de recompensa</label>
+              <select id="cardRewardModeInput" class="form-control">
+                <option value="points" ${existing?.rewardMode !== 'percent' ? 'selected' : ''}>Puntos por compra</option>
+                <option value="percent" ${existing?.rewardMode === 'percent' ? 'selected' : ''}>Porcentaje / Cashback (%)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nombre (Puntos / Cashback)</label>
               <input type="text" id="cardPointsNameInput" class="form-control"
-                value="${this.app.escape(existing && kind === 'credit_card' ? existing.pointsName : 'Puntos / Millas')}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Puntos acumulados</label>
-              <input type="number" min="0" inputmode="numeric" id="cardPointsBalInput" class="form-control"
-                value="${existing && kind === 'credit_card' ? existing.pointsBalance : 0}" />
+                value="${this.app.escape(existing && kind === 'credit_card' ? existing.pointsName : 'Puntos')}" />
             </div>
           </div>
-          <div class="form-row">
+
+          <div class="form-group">
+            <label class="form-label">Puntos / Cashback acumulado (permite decimales)</label>
+            <input type="text" inputmode="decimal" id="cardPointsBalInput" class="form-control"
+              value="${existing && kind === 'credit_card' ? existing.pointsBalance : 0}" placeholder="Ej. 30078.31" />
+          </div>
+
+          <div id="rewardPercentGroup" class="${existing?.rewardMode === 'percent' ? '' : 'hidden'}">
             <div class="form-group">
-              <label class="form-label">Puntos ganados</label>
-              <input type="number" step="0.1" min="0" inputmode="decimal" id="cardPointsRateInput" class="form-control"
-                value="${existing && kind === 'credit_card' ? existing.pointsPerStep : 1}" />
-            </div>
-            <div class="form-group">
-              <label class="form-label">Por cada monto gastado</label>
-              <input type="number" step="1" min="1" inputmode="numeric" id="cardPointsStepInput" class="form-control"
-                value="${existing && kind === 'credit_card' ? existing.pointsStepAmount : (defaultCurrency === 'CRC' ? 1000 : 10)}" />
+              <label class="form-label">Porcentaje que devuelve cada compra (%)</label>
+              <input type="text" inputmode="decimal" id="cardRewardPercentInput" class="form-control"
+                value="${existing && kind === 'credit_card' ? existing.rewardPercent : 5}" placeholder="Ej. 5 o 4" />
             </div>
           </div>
+
+          <div id="rewardPointsGroup" class="${existing?.rewardMode === 'percent' ? 'hidden' : ''}">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Puntos ganados</label>
+                <input type="text" inputmode="decimal" id="cardPointsRateInput" class="form-control"
+                  value="${existing && kind === 'credit_card' ? existing.pointsPerStep : 1}" placeholder="Ej. 1 o 0.05" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Por cada monto gastado</label>
+                <input type="text" inputmode="decimal" id="cardPointsStepInput" class="form-control"
+                  value="${existing && kind === 'credit_card' ? existing.pointsStepAmount : (defaultCurrency === 'CRC' ? 100 : 10)}" placeholder="Ej. 100 o 1" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Valor real de 1 punto (en moneda de tarjeta)</label>
+              <input type="text" inputmode="decimal" id="cardPointValueInput" class="form-control"
+                value="${existing && kind === 'credit_card' ? existing.pointValue : 0.5}" placeholder="Ej. 0.5 (si 20,000 pts = 10,000)" />
+            </div>
+          </div>
+
+          <div class="item-sub" id="cardPointsPreview" style="margin-bottom:10px;"></div>
         </div>
 
         <div class="btn-row">
@@ -330,6 +357,38 @@ class ModalManager {
       });
     });
 
+    const parseDecimal = (val) => {
+      const cleaned = String(val || '').replace(/,/g, '.').replace(/%/g, '').trim();
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    };
+
+    const syncRewardMode = () => {
+      const mode = this.bodyEl.querySelector('#cardRewardModeInput').value;
+      this.bodyEl.querySelector('#rewardPercentGroup').classList.toggle('hidden', mode !== 'percent');
+      this.bodyEl.querySelector('#rewardPointsGroup').classList.toggle('hidden', mode === 'percent');
+
+      const bal = parseDecimal(this.bodyEl.querySelector('#cardPointsBalInput').value);
+      const pVal = parseDecimal(this.bodyEl.querySelector('#cardPointValueInput').value);
+      const curr = this.bodyEl.querySelector('#accCurrencyInput').value;
+      const realVal = mode === 'percent' ? bal : bal * pVal;
+      const sym = curr === 'CRC' ? '₡' : '$';
+      this.bodyEl.querySelector('#cardPointsPreview').textContent =
+        `Equivalente real acumulado: ${sym}${realVal.toLocaleString('es-CR', { maximumFractionDigits: 2 })}`;
+    };
+
+    syncRewardMode();
+    this.bodyEl.querySelector('#cardRewardModeInput').addEventListener('change', () => {
+      const mode = this.bodyEl.querySelector('#cardRewardModeInput').value;
+      const nameInput = this.bodyEl.querySelector('#cardPointsNameInput');
+      if (mode === 'percent' && nameInput.value === 'Puntos') nameInput.value = 'Cashback';
+      else if (mode === 'points' && nameInput.value === 'Cashback') nameInput.value = 'Puntos';
+      syncRewardMode();
+    });
+    this.bodyEl.querySelector('#cardPointsBalInput').addEventListener('input', syncRewardMode);
+    this.bodyEl.querySelector('#cardPointValueInput').addEventListener('input', syncRewardMode);
+    this.bodyEl.querySelector('#accCurrencyInput').addEventListener('change', syncRewardMode);
+
     this.bodyEl.querySelector('#accountForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const selectedKind = this.bodyEl.querySelector('#accKindInput').value;
@@ -344,15 +403,19 @@ class ModalManager {
       };
 
       if (selectedKind === 'credit_card') {
+        const rewardMode = this.bodyEl.querySelector('#cardRewardModeInput').value;
         Object.assign(basePayload, {
           creditLimit: parseFloat(this.bodyEl.querySelector('#cardLimitInput').value) || 0,
           balance: parseFloat(this.bodyEl.querySelector('#cardDebtInput').value) || 0,
           cutOffDay: parseInt(this.bodyEl.querySelector('#cardCutInput').value, 10) || 15,
           dueDay: parseInt(this.bodyEl.querySelector('#cardDueInput').value, 10) || 5,
-          pointsName: this.bodyEl.querySelector('#cardPointsNameInput').value || 'Puntos',
-          pointsPerStep: parseFloat(this.bodyEl.querySelector('#cardPointsRateInput').value) || 0,
-          pointsStepAmount: parseFloat(this.bodyEl.querySelector('#cardPointsStepInput').value) || 1000,
-          pointsBalance: parseInt(this.bodyEl.querySelector('#cardPointsBalInput').value, 10) || 0
+          rewardMode,
+          rewardPercent: parseDecimal(this.bodyEl.querySelector('#cardRewardPercentInput').value),
+          pointsName: this.bodyEl.querySelector('#cardPointsNameInput').value || (rewardMode === 'percent' ? 'Cashback' : 'Puntos'),
+          pointsPerStep: parseDecimal(this.bodyEl.querySelector('#cardPointsRateInput').value),
+          pointsStepAmount: Math.max(0.01, parseDecimal(this.bodyEl.querySelector('#cardPointsStepInput').value) || 1),
+          pointValue: parseDecimal(this.bodyEl.querySelector('#cardPointValueInput').value),
+          pointsBalance: parseDecimal(this.bodyEl.querySelector('#cardPointsBalInput').value)
         });
       } else if (selectedKind === 'association') {
         Object.assign(basePayload, {
@@ -616,22 +679,26 @@ class ModalManager {
     const card = this.app.getAccountById(cardId);
     if (!(card instanceof CreditCardAccount)) return;
 
+    const cashVal = card.getPointsCashValue();
+    const fmtPts = card.pointsBalance.toLocaleString('es-CR', { maximumFractionDigits: 2 });
+    const fmtCash = this.app.views.accounts.formatMoney(cashVal, card.currency);
+
     this.open(`⭐ Control de ${card.pointsName}`, `
       <p class="item-sub" style="margin-top:0;">
         Tarjeta: <strong>${this.app.escape(card.name)}</strong><br/>
-        Saldo actual: <strong>${card.pointsBalance.toLocaleString()} ${this.app.escape(card.pointsName)}</strong>
+        Saldo actual: <strong>${fmtPts} ${this.app.escape(card.pointsName)}</strong> (valor real: <strong>${fmtCash}</strong>)
       </p>
       <form id="pointsForm">
         <div class="form-group">
           <label class="form-label">Operación</label>
           <select id="pointsOp" class="form-control">
-            <option value="redeem">Canjear / Restar puntos</option>
-            <option value="add">Bonificar / Sumar puntos</option>
+            <option value="redeem">Canjear / Restar</option>
+            <option value="add">Bonificar / Sumar</option>
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">Cantidad de puntos</label>
-          <input type="number" min="1" required inputmode="numeric" id="pointsAmount" class="form-control" placeholder="500" />
+          <label class="form-label">Cantidad (permite decimales)</label>
+          <input type="number" step="any" min="0.01" required inputmode="decimal" lang="en" id="pointsAmount" class="form-control" placeholder="500.50" />
         </div>
         <button type="submit" class="btn btn-primary btn-block">Aplicar ajuste</button>
       </form>
@@ -640,7 +707,7 @@ class ModalManager {
     this.bodyEl.querySelector('#pointsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const op = this.bodyEl.querySelector('#pointsOp').value;
-      const qty = parseInt(this.bodyEl.querySelector('#pointsAmount').value, 10) || 0;
+      const qty = parseFloat(this.bodyEl.querySelector('#pointsAmount').value) || 0;
       await this.app.adjustCardPoints(card.id, op === 'redeem' ? -qty : qty);
       this.close();
     });

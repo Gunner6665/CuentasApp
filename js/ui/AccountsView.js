@@ -132,10 +132,13 @@ class AccountsView extends BaseView {
           <div class="progress-fill ${barClass}" style="width:${Math.min(100, util)}%"></div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.76rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.76rem; gap:6px; flex-wrap:wrap;">
           <span class="item-sub">Límite: ${this.formatMoney(card.creditLimit, card.currency)} (${util}% usado)</span>
           <button class="badge badge-purple" style="border:none; cursor:pointer;" data-points-card="${this.escapeHTML(card.id)}">
-            ⭐ ${card.pointsBalance.toLocaleString()} ${this.escapeHTML(card.pointsName)}
+            ⭐ ${card.pointsBalance.toLocaleString('es-CR', { maximumFractionDigits: 2 })} ${this.escapeHTML(card.pointsName)}
+            ${card.rewardMode === 'percent'
+              ? ` (${card.rewardPercent}%)`
+              : (card.pointValue !== 1 ? ` ≈ ${this.formatMoney(card.getPointsCashValue(), card.currency)}` : '')}
           </button>
         </div>
       </div>

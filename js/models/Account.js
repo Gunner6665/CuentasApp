@@ -111,12 +111,15 @@ class CreditCardAccount extends Account {
     this.dueDay = Number(data.dueDay) || 5;
     this.lastFour = (data.lastFour || '').slice(0, 4);
 
-    // Control de puntos / recompensas
-    this.pointsName = (data.pointsName || 'Puntos').trim();
+    // Control de puntos / recompensas (por porcentaje % o por puntos con valor real)
+    this.rewardMode = data.rewardMode === 'percent' ? 'percent' : 'points';
+    this.rewardPercent = Math.max(0, Number(data.rewardPercent) || 0);
+    this.pointsName = (data.pointsName || (this.rewardMode === 'percent' ? 'Cashback' : 'Puntos')).trim();
     this.pointsBalance = Math.max(0, Number(data.pointsBalance) || 0);
-    // Puntos ganados por cada 1000 colones (o cada 10 dólares, según la moneda de la tarjeta)
-    this.pointsStepAmount = Math.max(1, Number(data.pointsStepAmount) || (this.currency === 'CRC' ? 1000 : 10));
+    // En modo 'points': cuántos puntos se ganan por cada `pointsStepAmount` gastado, y valor real de cada punto
+    this.pointsStepAmount = Math.max(0.01, Number(data.pointsStepAmount) || (this.currency === 'CRC' ? 100 : 10));
     this.pointsPerStep = Math.max(0, Number(data.pointsPerStep ?? data.pointsPerTen) || 0);
+    this.pointValue = data.pointValue !== undefined ? Math.max(0, Number(data.pointValue) || 0) : 1;
   }
 
   /** @override */
@@ -148,21 +151,37 @@ class CreditCardAccount extends Account {
   }
 
   /**
-   * Calcula y suma puntos generados por un gasto.
+   * Calcula y suma puntos o cashback (con decimales) generados por un gasto.
    * @param {number} spentAmount
    * @returns {number}
    */
   earnPointsFromSpend(spentAmount) {
-    if (this.pointsPerStep <= 0 || spentAmount <= 0) return 0;
-    const earned = Math.floor((spentAmount / this.pointsStepAmount) * this.pointsPerStep);
-    this.pointsBalance += earned;
+    if (spentAmount <= 0) return 0;
+    let earned = 0;
+    if (this.rewardMode === 'percent') {
+      if (this.rewardPercent <= 0) return 0;
+      earned = Math.round(((spentAmount * this.rewardPercent) / 100) * 100) / 100;
+    } else {
+      if (this.pointsPerStep <= 0) return 0;
+      earned = Math.round(((spentAmount / this.pointsStepAmount) * this.pointsPerStep) * 100) / 100;
+    }
+    this.pointsBalance = Math.round((this.pointsBalance + earned) * 100) / 100;
     this.touch();
     return earned;
   }
 
-  /** Ajusta puntos manualmente (canje o corrección) */
+  /** @returns {number} Valor equivalente en dinero real (moneda de la tarjeta) */
+  getPointsCashValue() {
+    if (this.rewardMode === 'percent') {
+      return Math.round(this.pointsBalance * 100) / 100;
+    }
+    return Math.round((this.pointsBalance * this.pointValue) * 100) / 100;
+  }
+
+  /** Ajusta puntos/cashback manualmente permitiendo decimales (canje o corrección) */
   adjustPoints(delta) {
-    this.pointsBalance = Math.max(0, this.pointsBalance + Math.round(Number(delta) || 0));
+    const next = this.pointsBalance + (Number(delta) || 0);
+    this.pointsBalance = Math.max(0, Math.round(next * 100) / 100);
     this.touch();
   }
 }

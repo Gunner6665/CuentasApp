@@ -103,10 +103,13 @@ class SettingsView extends BaseView {
         <div class="card-header">
           <h2 class="card-title">🧾 Categorías y Base Local</h2>
         </div>
-        <p class="item-sub" style="margin:0 0 10px;">${this.escapeHTML(storageInfo)}</p>
+        <p class="item-sub" style="margin:0 0 10px;">Versión v4 · ${this.escapeHTML(storageInfo)}</p>
         <div class="list-stack">
           <button class="btn btn-secondary btn-block" id="openCategoriesSettingsBtn">
             Administrar Cuentas de Gastos e Ingresos
+          </button>
+          <button class="btn btn-secondary btn-block" id="refreshCacheBtn">
+            🔄 Actualizar aplicación (limpiar caché)
           </button>
           <button class="btn btn-danger btn-block" id="resetDemoBtn">Restablecer datos de fábrica</button>
         </div>
@@ -154,6 +157,10 @@ class SettingsView extends BaseView {
 
     container.querySelector('#openCategoriesSettingsBtn')?.addEventListener('click', () => {
       this.app.modals.openCategoriesModal();
+    });
+
+    container.querySelector('#refreshCacheBtn')?.addEventListener('click', () => {
+      this.app.refreshAppCache();
     });
 
     container.querySelector('#resetDemoBtn')?.addEventListener('click', () => {
