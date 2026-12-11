@@ -296,10 +296,19 @@ class FinanceApp {
   }
 
   async deleteAccount(accountId) {
+    const acc = this.getAccountById(accountId);
+    const label = acc ? `"${acc.name}"` : 'esta cuenta';
+    const ok = await this.confirmAction(
+      '¿Eliminar cuenta?',
+      `Se eliminará ${label} de tu lista de cuentas. Tus movimientos pasados no se borrarán.`
+    );
+    if (!ok) return false;
+
     await this.db.delete('accounts', accountId);
     this.accounts = this.accounts.filter((a) => a.id !== accountId);
     this.showToast('Cuenta eliminada');
     this.renderCurrentView();
+    return true;
   }
 
   async capitalizeAssociationInterest(accountId, interestAmount) {
@@ -370,7 +379,13 @@ class FinanceApp {
 
   async deleteTransaction(txId) {
     const existing = this.transactions.find((t) => t.id === txId);
-    if (!existing) return;
+    if (!existing) return false;
+
+    const ok = await this.confirmAction(
+      '¿Eliminar movimiento?',
+      `¿Estás seguro de eliminar "${existing.description || existing.getTypeLabel()}"? Se revertirá su monto en la cuenta.`
+    );
+    if (!ok) return false;
 
     const accountsMap = new Map(this.accounts.map((a) => [a.id, a]));
     const touched = existing.revertFromAccounts(accountsMap, this.settings.exchangeRate || 510);
@@ -383,6 +398,7 @@ class FinanceApp {
     this.transactions = this.transactions.filter((t) => t.id !== txId);
     this.showToast('Movimiento eliminado');
     this.renderCurrentView();
+    return true;
   }
 
   async savePlan(payload) {
@@ -402,13 +418,21 @@ class FinanceApp {
   }
 
   async deletePlan(planId) {
+    const plan = this.plans.find((p) => p.id === planId);
+    const ok = await this.confirmAction(
+      '¿Eliminar plan de cuotas?',
+      `¿Seguro que deseas eliminar "${plan ? plan.name : 'este plan'}"?`
+    );
+    if (!ok) return false;
+
     await this.db.delete('plans', planId);
     this.plans = this.plans.filter((p) => p.id !== planId);
     this.showToast('Plan eliminado');
     this.renderCurrentView();
+    return true;
   }
 
-  async payPlanInstallment(planId, accountId) {
+  async payPlanInstallment(planId, accountId, payDate) {
     const plan = this.plans.find((p) => p.id === planId);
     if (!plan || plan.isCompleted()) return;
 
@@ -425,7 +449,7 @@ class FinanceApp {
       await this.saveTransaction({
         type: 'expense',
         amount: Number(debitAmount.toFixed(2)),
-        date: new Date().toISOString().slice(0, 10),
+        date: payDate || new Date().toISOString().slice(0, 10),
         accountId,
         categoryId: 'cat_home',
         description: `Cuota ${plan.monthsPaid}/${plan.monthsTotal} · ${plan.name}`
@@ -457,9 +481,17 @@ class FinanceApp {
   }
 
   async deleteCategory(catId) {
+    const cat = this.getCategoryById(catId);
+    const ok = await this.confirmAction(
+      '¿Eliminar cuenta de gastos?',
+      `¿Seguro que deseas eliminar la categoría "${cat ? cat.name : ''}"?`
+    );
+    if (!ok) return false;
+
     await this.db.delete('categories', catId);
     this.categories = this.categories.filter((c) => c.id !== catId);
     this.renderCurrentView();
+    return true;
   }
 
   async updateSetting(key, value) {
@@ -535,6 +567,38 @@ class FinanceApp {
     } catch (err) {
       this.showToast(err.message || 'Error al restaurar respaldo');
     }
+  }
+
+  /**
+   * Diálogo de confirmación dentro de la app antes de borrar cualquier dato.
+   * @param {string} title
+   * @param {string} message
+   * @returns {Promise<boolean>}
+   */
+  confirmAction(title, message) {
+    return new Promise((resolve) => {
+      const overlay = document.getElementById('confirmOverlay');
+      const titleEl = document.getElementById('confirmTitle');
+      const msgEl = document.getElementById('confirmMessage');
+      const cancelBtn = document.getElementById('confirmCancelBtn');
+      const acceptBtn = document.getElementById('confirmAcceptBtn');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      overlay.classList.remove('hidden');
+
+      const cleanup = (result) => {
+        overlay.classList.add('hidden');
+        cancelBtn.removeEventListener('click', onCancel);
+        acceptBtn.removeEventListener('click', onAccept);
+        resolve(result);
+      };
+      const onCancel = () => cleanup(false);
+      const onAccept = () => cleanup(true);
+
+      cancelBtn.addEventListener('click', onCancel);
+      acceptBtn.addEventListener('click', onAccept);
+    });
   }
 
   async refreshAppCache() {

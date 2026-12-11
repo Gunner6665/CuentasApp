@@ -61,6 +61,9 @@ class PlansView extends BaseView {
     const isLoan = plan instanceof LoanPlan;
     const completed = plan.isCompleted();
 
+    const linked = plan.linkedAccountId ? this.app.getAccountById(plan.linkedAccountId) : null;
+    const isCardLinked = linked instanceof CreditCardAccount;
+
     return `
       <div class="list-item" style="flex-direction:column; align-items:stretch;" data-plan-id="${this.escapeHTML(plan.id)}">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
@@ -69,7 +72,7 @@ class PlansView extends BaseView {
             <div class="item-info">
               <div class="item-title">${this.escapeHTML(plan.name)}</div>
               <div class="item-sub">
-                Cuota ${plan.monthsPaid}/${plan.monthsTotal} ·
+                ${linked ? `${linked.icon} ${this.escapeHTML(linked.name)} · ` : ''}Cuota ${plan.monthsPaid}/${plan.monthsTotal} ·
                 ${isLoan ? `${plan.annualInterestRate}% anual` : '0% Tasa Cero'}
                 (${plan.currency})
               </div>
@@ -90,7 +93,7 @@ class PlansView extends BaseView {
         <div class="btn-row" style="margin-top:8px;">
           ${!completed ? `
             <button class="btn btn-sm btn-primary" style="flex:1;" data-pay-plan="${this.escapeHTML(plan.id)}">
-              ✓ Pagar cuota
+              ${isCardLinked ? '💳 Cargar cuota a tarjeta' : '✓ Pagar cuota'}
             </button>
           ` : ''}
           <button class="btn btn-sm btn-secondary" style="flex:1;" data-sim-plan="${this.escapeHTML(plan.id)}">

@@ -40,7 +40,7 @@ class AccountsView extends BaseView {
         </div>
         <div class="list-stack">
           ${cards.length
-            ? cards.map((card) => this._renderCardItem(card)).join('')
+            ? cards.map((card) => this._renderCardItem(card, state)).join('')
             : this.renderEmpty('Agrega tus tarjetas para controlar límites, fechas de corte/pago y puntos.')}
         </div>
       </section>
@@ -104,10 +104,17 @@ class AccountsView extends BaseView {
   }
 
   /** @private */
-  _renderCardItem(card) {
+  _renderCardItem(card, state) {
+    const rate = state?.settings?.exchangeRate || 510;
+    const linkedPlans = (state?.plans || []).filter((p) => p.linkedAccountId === card.id && !p.isCompleted());
+    const committedPlans = linkedPlans.reduce(
+      (sum, p) => sum + Account.convertCurrency(p.getRemainingBalance(), p.currency, card.currency, rate),
+      0
+    );
     const util = card.getUtilizationPercent();
     const barClass = util >= 70 ? 'danger' : util >= 30 ? 'warning' : 'success';
     const available = card.getAvailableBalance();
+    const netAvailable = Math.max(0, available - committedPlans);
     const digits = card.lastFour ? ` ••${card.lastFour}` : '';
 
     return `
@@ -124,7 +131,7 @@ class AccountsView extends BaseView {
           </div>
           <div class="item-right">
             <div class="amount-expense">${this.formatMoney(card.balance, card.currency)}</div>
-            <div class="item-sub">Disp: ${this.formatMoney(available, card.currency)}</div>
+            <div class="item-sub">Disp: ${this.formatMoney(linkedPlans.length ? netAvailable : available, card.currency)}</div>
           </div>
         </div>
 
@@ -133,7 +140,7 @@ class AccountsView extends BaseView {
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.76rem; gap:6px; flex-wrap:wrap;">
-          <span class="item-sub">Límite: ${this.formatMoney(card.creditLimit, card.currency)} (${util}% usado)</span>
+          <span class="item-sub">Límite: ${this.formatMoney(card.creditLimit, card.currency)} (${util}% al corte)</span>
           <button class="badge badge-purple" style="border:none; cursor:pointer;" data-points-card="${this.escapeHTML(card.id)}">
             ⭐ ${card.pointsBalance.toLocaleString('es-CR', { maximumFractionDigits: 2 })} ${this.escapeHTML(card.pointsName)}
             ${card.rewardMode === 'percent'
@@ -141,6 +148,20 @@ class AccountsView extends BaseView {
               : (card.pointValue !== 1 ? ` ≈ ${this.formatMoney(card.getPointsCashValue(), card.currency)}` : '')}
           </button>
         </div>
+
+        ${linkedPlans.length ? `
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.76rem;">
+            <div class="item-sub" style="margin-bottom:4px; font-weight:600;">
+              Planes en cuotas cargados a esta tarjeta (${linkedPlans.length}):
+            </div>
+            ${linkedPlans.map((p) => `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px;">
+                <span>${p instanceof LoanPlan ? '🏛️' : '🛍️'} ${this.escapeHTML(p.name)} (${p.monthsPaid}/${p.monthsTotal} · ${this.formatMoney(p.getMonthlyPayment(), p.currency)}/mes)</span>
+                <button type="button" class="btn btn-sm btn-secondary" data-charge-plan="${this.escapeHTML(p.id)}">+ Cuota</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -168,6 +189,13 @@ class AccountsView extends BaseView {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.app.modals.openAssociationInterestModal(btn.dataset.interestAcc);
+      });
+    });
+
+    container.querySelectorAll('[data-charge-plan]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.app.modals.openPayPlanModal(btn.dataset.chargePlan);
       });
     });
 

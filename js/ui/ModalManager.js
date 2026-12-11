@@ -153,8 +153,9 @@ class ModalManager {
     });
 
     this.bodyEl.querySelector('#deleteTxBtn')?.addEventListener('click', async () => {
-      await this.app.deleteTransaction(existing.id);
-      this.close();
+      if (await this.app.deleteTransaction(existing.id)) {
+        this.close();
+      }
     });
   }
 
@@ -436,8 +437,9 @@ class ModalManager {
     });
 
     this.bodyEl.querySelector('#deleteAccBtn')?.addEventListener('click', async () => {
-      await this.app.deleteAccount(existing.id);
-      this.close();
+      if (await this.app.deleteAccount(existing.id)) {
+        this.close();
+      }
     });
   }
 
@@ -528,6 +530,24 @@ class ModalManager {
           </div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label">Tarjeta o Cuenta ligada (donde se carga la cuota)</label>
+          <select id="planLinkedAccountInput" class="form-control">
+            <option value="">Sin cuenta ligada / Externa</option>
+            ${this.app.accounts
+              .slice()
+              .sort((a, b) => (a instanceof CreditCardAccount ? -1 : 1) - (b instanceof CreditCardAccount ? -1 : 1))
+              .map((a) => `
+                <option value="${a.id}" ${existing?.linkedAccountId === a.id ? 'selected' : ''}>
+                  ${a.icon} ${this.app.escape(a.name)} (${a.currency})
+                </option>
+              `).join('')}
+          </select>
+          <div class="item-sub" style="margin-top:4px;">
+            Ej. Liga una compra Tasa Cero o préstamo a tu tarjeta para cargar cada cuota antes del corte.
+          </div>
+        </div>
+
         <div class="btn-row">
           <button type="submit" class="btn btn-primary" style="flex:1;">Guardar</button>
           ${existing ? '<button type="button" class="btn btn-danger" id="deletePlanBtn">Eliminar</button>' : ''}
@@ -555,6 +575,7 @@ class ModalManager {
         totalAmount: parseFloat(this.bodyEl.querySelector('#planTotalInput').value) || 0,
         monthsTotal: parseInt(this.bodyEl.querySelector('#planMonthsInput').value, 10) || 12,
         monthsPaid: parseInt(this.bodyEl.querySelector('#planPaidMonthsInput').value, 10) || 0,
+        linkedAccountId: this.bodyEl.querySelector('#planLinkedAccountInput').value,
         extraPaidPrincipal: existing?.extraPaidPrincipal || 0,
         annualInterestRate: chosenType === 'loan' ? (parseFloat(this.bodyEl.querySelector('#planRateInput').value) || 0) : 0
       });
@@ -562,39 +583,53 @@ class ModalManager {
     });
 
     this.bodyEl.querySelector('#deletePlanBtn')?.addEventListener('click', async () => {
-      await this.app.deletePlan(existing.id);
-      this.close();
+      if (await this.app.deletePlan(existing.id)) {
+        this.close();
+      }
     });
   }
 
-  /** Modal para registrar el pago de una cuota mensual desde una cuenta */
+  /** Modal para registrar el pago o cargo mensual de una cuota en tarjeta o cuenta */
   openPayPlanModal(planId) {
     const plan = this.app.plans.find((p) => p.id === planId);
     if (!plan) return;
     const quota = plan.getMonthlyPayment();
+    const linkedAcc = plan.linkedAccountId ? this.app.getAccountById(plan.linkedAccountId) : null;
+    const isCardLinked = linkedAcc instanceof CreditCardAccount;
+    const today = new Date().toISOString().slice(0, 10);
 
-    this.open(`Pagar cuota · ${plan.name}`, `
+    this.open(`${isCardLinked ? '💳 Cargar cuota' : 'Pagar cuota'} · ${plan.name}`, `
       <form id="payPlanForm">
         <p class="item-sub" style="margin-top:0;">
-          Cuota #${plan.monthsPaid + 1} de ${plan.monthsTotal} · Monto sugerido: <strong>${this.app.views.plans.formatMoney(quota, plan.currency)}</strong>
+          Cuota #${plan.monthsPaid + 1} de ${plan.monthsTotal} · Monto: <strong>${this.app.views.plans.formatMoney(quota, plan.currency)}</strong>
+          ${isCardLinked ? `<br/>Se sumará como compra del mes en <strong>${this.app.escape(linkedAcc.name)}</strong> antes del corte.` : ''}
         </p>
         <div class="form-group">
-          <label class="form-label">Cuenta con la que pagas (opcional para registrar gasto)</label>
+          <label class="form-label">${isCardLinked ? 'Tarjeta / Cuenta donde se carga' : 'Cuenta con la que pagas'}</label>
           <select id="payPlanAccInput" class="form-control">
             <option value="">Solo marcar cuota pagada (sin mover saldo)</option>
             ${this.app.accounts.map((a) => `
-              <option value="${a.id}">${a.icon} ${this.app.escape(a.name)} (${a.currency})</option>
+              <option value="${a.id}" ${plan.linkedAccountId === a.id ? 'selected' : ''}>
+                ${a.icon} ${this.app.escape(a.name)} (${a.currency})
+              </option>
             `).join('')}
           </select>
         </div>
-        <button type="submit" class="btn btn-success btn-block">Registrar pago de cuota</button>
+        <div class="form-group">
+          <label class="form-label">Fecha del cargo / pago</label>
+          <input type="date" id="payPlanDateInput" class="form-control" value="${today}" required />
+        </div>
+        <button type="submit" class="btn btn-success btn-block">
+          ${isCardLinked ? '💳 Cargar cuota a la tarjeta' : '✓ Registrar pago de cuota'}
+        </button>
       </form>
     `);
 
     this.bodyEl.querySelector('#payPlanForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const accId = this.bodyEl.querySelector('#payPlanAccInput').value;
-      await this.app.payPlanInstallment(plan.id, accId);
+      const payDate = this.bodyEl.querySelector('#payPlanDateInput').value;
+      await this.app.payPlanInstallment(plan.id, accId, payDate);
       this.close();
     });
   }

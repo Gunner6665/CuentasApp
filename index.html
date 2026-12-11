@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="CuentasApp" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>CuentasApp - Finanzas y Control</title>
-  <link rel="manifest" href="manifest.json?v=4" />
-  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="manifest" href="manifest.json?v=5" />
+  <link rel="stylesheet" href="css/styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
@@ -93,31 +93,43 @@
     </div>
   </div>
 
+  <!-- Diálogo de confirmación antes de eliminar datos -->
+  <div class="pin-overlay hidden" id="confirmOverlay" style="background:rgba(2,6,23,0.68); z-index:110;">
+    <div class="pin-card" style="text-align:left;">
+      <h2 id="confirmTitle" style="margin:0 0 8px; font-size:1.05rem;">Confirmar eliminación</h2>
+      <p id="confirmMessage" class="item-sub" style="margin:0 0 16px; font-size:0.88rem;"></p>
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" style="flex:1;" id="confirmCancelBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger" style="flex:1;" id="confirmAcceptBtn">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Notificación Toast -->
   <div class="toast hidden" id="toast"></div>
 
   <!-- Scripts en orden de dependencias -->
-  <script defer src="js/models/BaseEntity.js?v=4"></script>
-  <script defer src="js/models/Account.js?v=4"></script>
-  <script defer src="js/models/Transaction.js?v=4"></script>
-  <script defer src="js/models/Category.js?v=4"></script>
-  <script defer src="js/models/FinancingPlan.js?v=4"></script>
+  <script defer src="js/models/BaseEntity.js?v=5"></script>
+  <script defer src="js/models/Account.js?v=5"></script>
+  <script defer src="js/models/Transaction.js?v=5"></script>
+  <script defer src="js/models/Category.js?v=5"></script>
+  <script defer src="js/models/FinancingPlan.js?v=5"></script>
 
-  <script defer src="js/services/DatabaseService.js?v=4"></script>
-  <script defer src="js/services/SecurityService.js?v=4"></script>
-  <script defer src="js/services/BackupService.js?v=4"></script>
-  <script defer src="js/services/FinancialAdvisor.js?v=4"></script>
+  <script defer src="js/services/DatabaseService.js?v=5"></script>
+  <script defer src="js/services/SecurityService.js?v=5"></script>
+  <script defer src="js/services/BackupService.js?v=5"></script>
+  <script defer src="js/services/FinancialAdvisor.js?v=5"></script>
 
-  <script defer src="js/ui/BaseView.js?v=4"></script>
-  <script defer src="js/ui/ChartRenderer.js?v=4"></script>
-  <script defer src="js/ui/DashboardView.js?v=4"></script>
-  <script defer src="js/ui/TransactionsView.js?v=4"></script>
-  <script defer src="js/ui/AccountsView.js?v=4"></script>
-  <script defer src="js/ui/PlansView.js?v=4"></script>
-  <script defer src="js/ui/AdvisorView.js?v=4"></script>
-  <script defer src="js/ui/SettingsView.js?v=4"></script>
-  <script defer src="js/ui/ModalManager.js?v=4"></script>
+  <script defer src="js/ui/BaseView.js?v=5"></script>
+  <script defer src="js/ui/ChartRenderer.js?v=5"></script>
+  <script defer src="js/ui/DashboardView.js?v=5"></script>
+  <script defer src="js/ui/TransactionsView.js?v=5"></script>
+  <script defer src="js/ui/AccountsView.js?v=5"></script>
+  <script defer src="js/ui/PlansView.js?v=5"></script>
+  <script defer src="js/ui/AdvisorView.js?v=5"></script>
+  <script defer src="js/ui/SettingsView.js?v=5"></script>
+  <script defer src="js/ui/ModalManager.js?v=5"></script>
 
-  <script defer src="js/app.js?v=4"></script>
+  <script defer src="js/app.js?v=5"></script>
 </body>
 </html>
