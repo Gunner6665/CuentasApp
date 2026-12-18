@@ -24,6 +24,128 @@ class ModalManager {
     this.titleEl.textContent = title;
     this.bodyEl.innerHTML = html;
     this.backdrop.classList.remove('hidden');
+
+    this.bodyEl.querySelectorAll('[data-calc-for]').forEach((btn) => {
+      btn.addEventListener('click', () => this.openCalculatorFor(btn.dataset.calcFor));
+    });
+  }
+
+  /**
+   * Evalúa de forma segura una expresión aritmética (+, -, *, /) sin usar eval().
+   * @param {string} expr
+   * @returns {number|null}
+   */
+  static evaluateExpression(expr) {
+    const clean = String(expr || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
+    if (!clean || !/^[0-9+\-*/.]+$/.test(clean)) return null;
+
+    const tokens = clean.match(/\d+(?:\.\d+)?|\.\d+|[+\-*/]/g);
+    if (!tokens || tokens.length === 0) return null;
+
+    // Primer paso: multiplicación y división
+    const values = [];
+    const ops = [];
+    let expectNumber = true;
+    for (let i = 0; i < tokens.length; i += 1) {
+      const tok = tokens[i];
+      if (expectNumber) {
+        if (tok === '-' && i + 1 < tokens.length && !isNaN(Number(tokens[i + 1]))) {
+          values.push(-Number(tokens[i + 1]));
+          i += 1;
+          expectNumber = false;
+        } else if (!isNaN(Number(tok))) {
+          values.push(Number(tok));
+          expectNumber = false;
+        } else {
+          return null;
+        }
+      } else if ('+-*/'.includes(tok)) {
+        ops.push(tok);
+        expectNumber = true;
+      } else {
+        return null;
+      }
+    }
+    if (expectNumber) return null;
+
+    const reducedVals = [values[0]];
+    const reducedOps = [];
+    for (let i = 0; i < ops.length; i += 1) {
+      const op = ops[i];
+      const nextVal = values[i + 1];
+      if (op === '*' || op === '/') {
+        const prev = reducedVals.pop();
+        if (op === '/' && nextVal === 0) return null;
+        reducedVals.push(op === '*' ? prev * nextVal : prev / nextVal);
+      } else {
+        reducedOps.push(op);
+        reducedVals.push(nextVal);
+      }
+    }
+
+    let result = reducedVals[0];
+    for (let i = 0; i < reducedOps.length; i += 1) {
+      result = reducedOps[i] === '+' ? result + reducedVals[i + 1] : result - reducedVals[i + 1];
+    }
+    return Number.isFinite(result) ? Math.round(result * 100) / 100 : null;
+  }
+
+  /** Abre la calculadora emergente vinculada a un input numérico */
+  openCalculatorFor(inputId) {
+    const targetInput = this.bodyEl.querySelector(`#${inputId}`);
+    if (!targetInput) return;
+
+    const overlay = document.getElementById('calcOverlay');
+    const displayEl = document.getElementById('calcDisplay');
+    const closeBtn = document.getElementById('calcCloseBtn');
+    const useBtn = document.getElementById('calcUseBtn');
+    const keypad = document.getElementById('calcKeypad');
+
+    let expr = targetInput.value && Number(targetInput.value) !== 0 ? String(targetInput.value) : '';
+    const renderDisplay = () => {
+      displayEl.textContent = expr || '0';
+    };
+    renderDisplay();
+    overlay.classList.remove('hidden');
+
+    const cleanup = () => {
+      overlay.classList.add('hidden');
+      keypad.removeEventListener('click', onKeyClick);
+      closeBtn.removeEventListener('click', cleanup);
+      useBtn.removeEventListener('click', onUse);
+    };
+
+    const onKeyClick = (e) => {
+      const btn = e.target.closest('[data-key]');
+      if (!btn) return;
+      const key = btn.dataset.key;
+      if (key === 'C') {
+        expr = '';
+      } else if (key === 'BACK') {
+        expr = expr.slice(0, -1);
+      } else if (key === '=') {
+        const res = ModalManager.evaluateExpression(expr);
+        if (res !== null) expr = String(res);
+      } else {
+        expr += key;
+      }
+      renderDisplay();
+    };
+
+    const onUse = () => {
+      const res = ModalManager.evaluateExpression(expr);
+      if (res === null || res < 0) {
+        this.app.showToast('Expresión inválida o negativa.');
+        return;
+      }
+      targetInput.value = String(res);
+      targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+      cleanup();
+    };
+
+    keypad.addEventListener('click', onKeyClick);
+    closeBtn.addEventListener('click', cleanup);
+    useBtn.addEventListener('click', onUse);
   }
 
   close() {
@@ -69,8 +191,11 @@ class ModalManager {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Monto</label>
-            <input type="number" step="any" min="0.01" required inputmode="decimal"
-              id="txAmountInput" class="form-control" value="${existing ? existing.amount : ''}" placeholder="0.00" />
+            <div class="input-calc-wrap">
+              <input type="number" step="any" min="0.01" required inputmode="decimal"
+                id="txAmountInput" class="form-control" value="${existing ? existing.amount : ''}" placeholder="0.00" />
+              <button type="button" class="calc-trigger-btn" data-calc-for="txAmountInput" title="Abrir calculadora">🧮</button>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">Fecha</label>
@@ -222,8 +347,11 @@ class ModalManager {
             </div>
             <div class="form-group">
               <label class="form-label">Saldo actual</label>
-              <input type="number" step="any" inputmode="decimal" id="bankBalanceInput" class="form-control"
-                value="${existing && kind === 'bank' ? existing.balance : 0}" />
+              <div class="input-calc-wrap">
+                <input type="number" step="any" inputmode="decimal" id="bankBalanceInput" class="form-control"
+                  value="${existing && kind === 'bank' ? existing.balance : 0}" />
+                <button type="button" class="calc-trigger-btn" data-calc-for="bankBalanceInput" title="Calculadora">🧮</button>
+              </div>
             </div>
           </div>
         </div>
@@ -240,8 +368,11 @@ class ModalManager {
             </div>
             <div class="form-group">
               <label class="form-label">Capital actual</label>
-              <input type="number" step="any" min="0" inputmode="decimal" id="assocBalanceInput" class="form-control"
-                value="${existing && kind === 'association' ? existing.balance : 0}" />
+              <div class="input-calc-wrap">
+                <input type="number" step="any" min="0" inputmode="decimal" id="assocBalanceInput" class="form-control"
+                  value="${existing && kind === 'association' ? existing.balance : 0}" />
+                <button type="button" class="calc-trigger-btn" data-calc-for="assocBalanceInput" title="Calculadora">🧮</button>
+              </div>
             </div>
           </div>
           <div class="form-row">
@@ -267,8 +398,11 @@ class ModalManager {
             </div>
             <div class="form-group">
               <label class="form-label">Deuda actual</label>
-              <input type="number" step="any" min="0" inputmode="decimal" id="cardDebtInput" class="form-control"
-                value="${existing && kind === 'credit_card' ? existing.balance : 0}" />
+              <div class="input-calc-wrap">
+                <input type="number" step="any" min="0" inputmode="decimal" id="cardDebtInput" class="form-control"
+                  value="${existing && kind === 'credit_card' ? existing.balance : 0}" />
+                <button type="button" class="calc-trigger-btn" data-calc-for="cardDebtInput" title="Calculadora">🧮</button>
+              </div>
             </div>
           </div>
           <div class="form-row">
@@ -416,7 +550,10 @@ class ModalManager {
           pointsPerStep: parseDecimal(this.bodyEl.querySelector('#cardPointsRateInput').value),
           pointsStepAmount: Math.max(0.01, parseDecimal(this.bodyEl.querySelector('#cardPointsStepInput').value) || 1),
           pointValue: parseDecimal(this.bodyEl.querySelector('#cardPointValueInput').value),
-          pointsBalance: parseDecimal(this.bodyEl.querySelector('#cardPointsBalInput').value)
+          pointsBalance: parseDecimal(this.bodyEl.querySelector('#cardPointsBalInput').value),
+          statementBalance: existing?.statementBalance ?? null,
+          statementCutDate: existing?.statementCutDate || '',
+          customNextCutDate: existing?.customNextCutDate || ''
         });
       } else if (selectedKind === 'association') {
         Object.assign(basePayload, {
@@ -507,8 +644,11 @@ class ModalManager {
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Monto total / Capital</label>
-            <input type="number" step="0.01" min="1" required inputmode="decimal" id="planTotalInput" class="form-control"
-              value="${existing ? existing.totalAmount : ''}" placeholder="500000" />
+            <div class="input-calc-wrap">
+              <input type="number" step="any" min="1" required inputmode="decimal" id="planTotalInput" class="form-control"
+                value="${existing ? existing.totalAmount : ''}" placeholder="500000" />
+              <button type="button" class="calc-trigger-btn" data-calc-for="planTotalInput" title="Calculadora">🧮</button>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">Plazo total (meses)</label>
@@ -639,6 +779,10 @@ class ModalManager {
     const plan = this.app.plans.find((p) => p.id === planId);
     if (!plan) return;
     const fmt = (v) => this.app.views.plans.formatMoney(v, plan.currency);
+    const today = new Date().toISOString().slice(0, 10);
+    const defaultSourceId = plan.linkedAccountId ||
+      this.app.accounts.find((a) => a instanceof BankAccount)?.id ||
+      this.app.accounts[0]?.id || '';
 
     this.open(`🧮 Simulador de Pago Anticipado`, `
       <div class="advice-card tip" style="margin-bottom:12px;">
@@ -652,18 +796,38 @@ class ModalManager {
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Abono único hoy</label>
-          <input type="number" min="0" step="100" inputmode="decimal" id="simOneTimeInput" class="form-control" value="0" />
+          <div class="input-calc-wrap">
+            <input type="number" min="0" step="any" inputmode="decimal" id="simOneTimeInput" class="form-control" value="0" />
+            <button type="button" class="calc-trigger-btn" data-calc-for="simOneTimeInput" title="Calculadora">🧮</button>
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Extra cada mes</label>
-          <input type="number" min="0" step="100" inputmode="decimal" id="simMonthlyExtraInput" class="form-control" value="0" />
+          <input type="number" min="0" step="any" inputmode="decimal" id="simMonthlyExtraInput" class="form-control" value="0" />
         </div>
       </div>
 
       <div id="simResultsBox" class="card" style="background:var(--surface-alt); margin-bottom:12px;"></div>
 
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Cuenta de donde sale el dinero</label>
+          <select id="simSourceAccountInput" class="form-control">
+            ${this.app.accounts.map((a) => `
+              <option value="${a.id}" ${a.id === defaultSourceId ? 'selected' : ''}>
+                ${a.icon} ${this.app.escape(a.name)} (${a.currency})
+              </option>
+            `).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fecha del pago</label>
+          <input type="date" id="simDateInput" class="form-control" value="${today}" />
+        </div>
+      </div>
+
       <button type="button" class="btn btn-primary btn-block" id="applyExtraPrincipalBtn">
-        Aplicar "Abono único hoy" al capital del plan
+        Aplicar "Abono único hoy" y descontar de la cuenta
       </button>
     `);
 
@@ -700,11 +864,80 @@ class ModalManager {
 
     this.bodyEl.querySelector('#applyExtraPrincipalBtn').addEventListener('click', async () => {
       const oneTime = parseFloat(this.bodyEl.querySelector('#simOneTimeInput').value) || 0;
+      const sourceAccId = this.bodyEl.querySelector('#simSourceAccountInput').value;
+      const payDate = this.bodyEl.querySelector('#simDateInput').value;
       if (oneTime <= 0) {
         this.app.showToast('Ingresa un monto mayor a 0 en "Abono único hoy".');
         return;
       }
-      await this.app.applyExtraPrincipalToPlan(plan.id, oneTime);
+      if (!sourceAccId) {
+        this.app.showToast('Selecciona la cuenta de donde sale el dinero.');
+        return;
+      }
+      await this.app.applyExtraPrincipalToPlan(plan.id, oneTime, sourceAccId, payDate);
+      this.close();
+    });
+  }
+
+  /** Modal para editar manualmente el monto y fechas del corte de una tarjeta */
+  openEditCutOffModal(cardId) {
+    const card = this.app.getAccountById(cardId);
+    if (!(card instanceof CreditCardAccount)) return;
+    const billing = card.getBillingSummary(this.app.transactions);
+
+    this.open(`✏️ Corte · ${card.name}`, `
+      <form id="cutOffForm">
+        <p class="item-sub" style="margin-top:0;">
+          Ajusta el monto a pagar o la fecha si tu banco cambió el corte. Las compras posteriores a la fecha del corte se acumulan para el siguiente corte.
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">Monto a pagar en este corte (${card.currency})</label>
+          <div class="input-calc-wrap">
+            <input type="number" step="any" min="0" required inputmode="decimal" id="cutBalanceInput" class="form-control"
+              value="${billing.toPayAtCutOff}" />
+            <button type="button" class="calc-trigger-btn" data-calc-for="cutBalanceInput" title="Calculadora">🧮</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Fecha de este corte</label>
+            <input type="date" required id="cutLastDateInput" class="form-control" value="${billing.lastCutDate}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Fecha próximo corte</label>
+            <input type="date" required id="cutNextDateInput" class="form-control" value="${billing.nextCutDate}" />
+          </div>
+        </div>
+
+        <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="cutSyncDebtCheck" style="width:18px; height:18px;" />
+          <label for="cutSyncDebtCheck" style="font-size:0.82rem; cursor:pointer;">
+            Ajustar también la deuda total (marcar solo si el banco sumó intereses o cargos no registrados; si solo separas el corte, déjalo desmarcado)
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button type="submit" class="btn btn-primary" style="flex:1;">Guardar corte</button>
+          <button type="button" class="btn btn-secondary" id="cutAutoResetBtn">Automático</button>
+        </div>
+      </form>
+    `);
+
+    this.bodyEl.querySelector('#cutOffForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await this.app.saveCardCutOff(card.id, {
+        statementBalance: parseFloat(this.bodyEl.querySelector('#cutBalanceInput').value) || 0,
+        statementCutDate: this.bodyEl.querySelector('#cutLastDateInput').value,
+        customNextCutDate: this.bodyEl.querySelector('#cutNextDateInput').value,
+        syncTotalDebt: this.bodyEl.querySelector('#cutSyncDebtCheck').checked
+      });
+      this.close();
+    });
+
+    this.bodyEl.querySelector('#cutAutoResetBtn').addEventListener('click', async () => {
+      await this.app.saveCardCutOff(card.id, { resetAuto: true });
       this.close();
     });
   }

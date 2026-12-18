@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="CuentasApp" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <title>CuentasApp - Finanzas y Control</title>
-  <link rel="manifest" href="manifest.json?v=5" />
-  <link rel="stylesheet" href="css/styles.css?v=5" />
+  <link rel="manifest" href="manifest.json?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=7" />
 </head>
 <body>
   <div class="app-shell">
@@ -105,31 +105,70 @@
     </div>
   </div>
 
+  <!-- Calculadora emergente para pasar monto calculado -->
+  <div class="pin-overlay hidden" id="calcOverlay" style="background:rgba(2,6,23,0.72); z-index:120;">
+    <div class="pin-card calc-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="font-size:0.95rem;">🧮 Calculadora de monto</strong>
+        <button type="button" class="modal-close" id="calcCloseBtn" aria-label="Cerrar calculadora">✕</button>
+      </div>
+      <div class="calc-display" id="calcDisplay">0</div>
+      <div class="calc-grid" id="calcKeypad">
+        <button type="button" class="calc-key muted" data-key="C">C</button>
+        <button type="button" class="calc-key muted" data-key="BACK">⌫</button>
+        <button type="button" class="calc-key op" data-key="/">÷</button>
+        <button type="button" class="calc-key op" data-key="*">×</button>
+
+        <button type="button" class="calc-key" data-key="7">7</button>
+        <button type="button" class="calc-key" data-key="8">8</button>
+        <button type="button" class="calc-key" data-key="9">9</button>
+        <button type="button" class="calc-key op" data-key="-">−</button>
+
+        <button type="button" class="calc-key" data-key="4">4</button>
+        <button type="button" class="calc-key" data-key="5">5</button>
+        <button type="button" class="calc-key" data-key="6">6</button>
+        <button type="button" class="calc-key op" data-key="+">+</button>
+
+        <button type="button" class="calc-key" data-key="1">1</button>
+        <button type="button" class="calc-key" data-key="2">2</button>
+        <button type="button" class="calc-key" data-key="3">3</button>
+        <button type="button" class="calc-key eq" data-key="=">=</button>
+
+        <button type="button" class="calc-key" data-key="0" style="grid-column:span 2;">0</button>
+        <button type="button" class="calc-key" data-key=".">.</button>
+        <button type="button" class="calc-key muted" data-key="00">00</button>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" style="margin-top:10px;" id="calcUseBtn">
+        ✓ Pasar monto al campo
+      </button>
+    </div>
+  </div>
+
   <!-- Notificación Toast -->
   <div class="toast hidden" id="toast"></div>
 
   <!-- Scripts en orden de dependencias -->
-  <script defer src="js/models/BaseEntity.js?v=5"></script>
-  <script defer src="js/models/Account.js?v=5"></script>
-  <script defer src="js/models/Transaction.js?v=5"></script>
-  <script defer src="js/models/Category.js?v=5"></script>
-  <script defer src="js/models/FinancingPlan.js?v=5"></script>
+  <script defer src="js/models/BaseEntity.js?v=7"></script>
+  <script defer src="js/models/Account.js?v=7"></script>
+  <script defer src="js/models/Transaction.js?v=7"></script>
+  <script defer src="js/models/Category.js?v=7"></script>
+  <script defer src="js/models/FinancingPlan.js?v=7"></script>
 
-  <script defer src="js/services/DatabaseService.js?v=5"></script>
-  <script defer src="js/services/SecurityService.js?v=5"></script>
-  <script defer src="js/services/BackupService.js?v=5"></script>
-  <script defer src="js/services/FinancialAdvisor.js?v=5"></script>
+  <script defer src="js/services/DatabaseService.js?v=7"></script>
+  <script defer src="js/services/SecurityService.js?v=7"></script>
+  <script defer src="js/services/BackupService.js?v=7"></script>
+  <script defer src="js/services/FinancialAdvisor.js?v=7"></script>
 
-  <script defer src="js/ui/BaseView.js?v=5"></script>
-  <script defer src="js/ui/ChartRenderer.js?v=5"></script>
-  <script defer src="js/ui/DashboardView.js?v=5"></script>
-  <script defer src="js/ui/TransactionsView.js?v=5"></script>
-  <script defer src="js/ui/AccountsView.js?v=5"></script>
-  <script defer src="js/ui/PlansView.js?v=5"></script>
-  <script defer src="js/ui/AdvisorView.js?v=5"></script>
-  <script defer src="js/ui/SettingsView.js?v=5"></script>
-  <script defer src="js/ui/ModalManager.js?v=5"></script>
+  <script defer src="js/ui/BaseView.js?v=7"></script>
+  <script defer src="js/ui/ChartRenderer.js?v=7"></script>
+  <script defer src="js/ui/DashboardView.js?v=7"></script>
+  <script defer src="js/ui/TransactionsView.js?v=7"></script>
+  <script defer src="js/ui/AccountsView.js?v=7"></script>
+  <script defer src="js/ui/PlansView.js?v=7"></script>
+  <script defer src="js/ui/AdvisorView.js?v=7"></script>
+  <script defer src="js/ui/SettingsView.js?v=7"></script>
+  <script defer src="js/ui/ModalManager.js?v=7"></script>
 
-  <script defer src="js/app.js?v=5"></script>
+  <script defer src="js/app.js?v=7"></script>
 </body>
 </html>

@@ -103,7 +103,7 @@ class SettingsView extends BaseView {
         <div class="card-header">
           <h2 class="card-title">🧾 Categorías y Base Local</h2>
         </div>
-        <p class="item-sub" style="margin:0 0 10px;">Versión v4 · ${this.escapeHTML(storageInfo)}</p>
+        <p class="item-sub" style="margin:0 0 10px;">Versión v7 · ${this.escapeHTML(storageInfo)}</p>
         <div class="list-stack">
           <button class="btn btn-secondary btn-block" id="openCategoriesSettingsBtn">
             Administrar Cuentas de Gastos e Ingresos
@@ -111,7 +111,9 @@ class SettingsView extends BaseView {
           <button class="btn btn-secondary btn-block" id="refreshCacheBtn">
             🔄 Actualizar aplicación (limpiar caché)
           </button>
-          <button class="btn btn-danger btn-block" id="resetDemoBtn">Restablecer datos de fábrica</button>
+          <div class="item-sub" style="margin-top:-4px;">
+            Solo actualiza el código y pantallas de la app a la versión más reciente; nunca borra tus cuentas, tarjetas ni movimientos.
+          </div>
         </div>
       </section>
     `;
@@ -161,10 +163,6 @@ class SettingsView extends BaseView {
 
     container.querySelector('#refreshCacheBtn')?.addEventListener('click', () => {
       this.app.refreshAppCache();
-    });
-
-    container.querySelector('#resetDemoBtn')?.addEventListener('click', () => {
-      this.app.confirmFactoryReset();
     });
   }
 }

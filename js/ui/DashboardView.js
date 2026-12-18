@@ -167,9 +167,12 @@ class DashboardView extends BaseView {
       `;
     }).filter(Boolean);
 
-    return rows.length
+    const totalBudget = expenseCats.reduce((s, c) => s + (c.monthlyBudget || 0), 0);
+    const body = rows.length
       ? rows.join('')
       : this.renderEmpty('Configura un presupuesto en tus cuentas de gastos o registra un gasto.');
+
+    return `${body}${this.renderExpenseTotalFooter(state, totalBudget)}`;
   }
 
   /** @override */

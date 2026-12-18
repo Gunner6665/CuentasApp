@@ -109,4 +109,60 @@ class BaseView {
   renderEmpty(message) {
     return `<div class="empty-state">${this.escapeHTML(message)}</div>`;
   }
+
+  /**
+   * Calcula el total de gastos de un mes (YYYY-MM) y la comparación con el mes anterior.
+   * Reutilizado entre Resumen y Asesor para tomar decisiones sobre reducción de gastos.
+   * @param {Object} state
+   * @returns {{totalSpent: number, prevSpent: number, diff: number, diffPct: number|null}}
+   */
+  getExpenseComparison(state) {
+    const accountsMap = new Map(state.accounts.map((a) => [a.id, a]));
+    const primary = state.settings.currency || 'CRC';
+    const [y, m] = state.currentMonth.split('-').map(Number);
+    const prevDate = new Date(y, m - 2, 1);
+    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+    const sumMonth = (ym) => state.transactions
+      .filter((t) => t instanceof ExpenseTransaction && (t.date || '').startsWith(ym))
+      .reduce((sum, t) => sum + this.toPrimary(t.amount, t.currency || accountsMap.get(t.accountId)?.currency || primary), 0);
+
+    const totalSpent = sumMonth(state.currentMonth);
+    const prevSpent = sumMonth(prevMonth);
+    const diff = totalSpent - prevSpent;
+    const diffPct = prevSpent > 0 ? Math.round((diff / prevSpent) * 100) : null;
+    return { totalSpent, prevSpent, diff, diffPct };
+  }
+
+  /**
+   * Renderiza el pie resumen con total de gastos del mes y tendencia frente al mes anterior.
+   * @param {Object} state
+   * @param {number} [totalBudget=0]
+   * @returns {string}
+   */
+  renderExpenseTotalFooter(state, totalBudget = 0) {
+    const { totalSpent, prevSpent, diff, diffPct } = this.getExpenseComparison(state);
+    let trendHtml = '<span class="item-sub">Sin gastos registrados en el mes anterior</span>';
+    if (diffPct !== null) {
+      if (diff < 0) {
+        trendHtml = `<span class="amount-income">📉 Bajaron ${Math.abs(diffPct)}% (-${this.formatMoney(Math.abs(diff))}) vs mes anterior (${this.formatMoney(prevSpent)})</span>`;
+      } else if (diff > 0) {
+        trendHtml = `<span class="amount-expense">📈 Subieron ${diffPct}% (+${this.formatMoney(diff)}) vs mes anterior (${this.formatMoney(prevSpent)})</span>`;
+      } else {
+        trendHtml = `<span class="item-sub">Igual que el mes anterior (${this.formatMoney(prevSpent)})</span>`;
+      }
+    }
+
+    return `
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.9rem;">
+          <strong>Total de Gastos del Mes</strong>
+          <strong class="amount-expense">
+            ${this.formatMoney(totalSpent)}${totalBudget > 0 ? ` / ${this.formatMoney(totalBudget)}` : ''}
+          </strong>
+        </div>
+        <div style="margin-top:4px; font-size:0.78rem;">${trendHtml}</div>
+      </div>
+    `;
+  }
 }

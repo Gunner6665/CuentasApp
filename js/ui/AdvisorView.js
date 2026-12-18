@@ -53,6 +53,7 @@ class AdvisorView extends BaseView {
         ${donutSegments.length
           ? ChartRenderer.renderDonutSVG(donutSegments, (v) => this.formatMoney(v))
           : this.renderEmpty('Registra gastos este mes para ver el gráfico por categoría.')}
+        ${this.renderExpenseTotalFooter(state)}
       </section>
     `;
   }

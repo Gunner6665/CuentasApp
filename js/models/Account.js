@@ -120,6 +120,13 @@ class CreditCardAccount extends Account {
     this.pointsStepAmount = Math.max(0.01, Number(data.pointsStepAmount) || (this.currency === 'CRC' ? 100 : 10));
     this.pointsPerStep = Math.max(0, Number(data.pointsPerStep ?? data.pointsPerTen) || 0);
     this.pointValue = data.pointValue !== undefined ? Math.max(0, Number(data.pointValue) || 0) : 1;
+
+    // Estado del último corte (editable por el usuario y persistente al cumplir fecha de corte)
+    this.statementBalance = (data.statementBalance !== undefined && data.statementBalance !== null && data.statementBalance !== '')
+      ? Math.max(0, Number(data.statementBalance) || 0)
+      : null;
+    this.statementCutDate = data.statementCutDate || '';
+    this.customNextCutDate = data.customNextCutDate || '';
   }
 
   /** @override */
@@ -141,6 +148,9 @@ class CreditCardAccount extends Account {
   applyFlow(amount, flow) {
     const value = Math.abs(Number(amount) || 0);
     this.balance += flow === 'expense' ? value : -value;
+    if (flow === 'income' && this.statementBalance !== null) {
+      this.statementBalance = Math.max(0, Math.round((this.statementBalance - value) * 100) / 100);
+    }
     this.touch();
   }
 
@@ -183,6 +193,102 @@ class CreditCardAccount extends Account {
     const next = this.pointsBalance + (Number(delta) || 0);
     this.pointsBalance = Math.max(0, Math.round(next * 100) / 100);
     this.touch();
+  }
+
+  /** @private */
+  static _formatCutDate(year, monthIndex, cutOffDay) {
+    const date = new Date(year, monthIndex, 1);
+    const y = date.getFullYear();
+    const m = date.getMonth();
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const day = Math.min(Math.max(1, Number(cutOffDay) || 15), daysInMonth);
+    return `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  /**
+   * Calcula las fechas activas de corte y los montos: por pagar en el corte actual y acumulado para el próximo.
+   * Si se cumplió la fecha del corte siguiente, congela automáticamente el nuevo saldo del corte.
+   * @param {Transaction[]} transactions
+   * @param {Date} [referenceDate]
+   * @returns {{lastCutDate: string, nextCutDate: string, toPayAtCutOff: number, nextCutAccumulated: number, isManual: boolean}}
+   */
+  getBillingSummary(transactions = [], referenceDate = new Date()) {
+    const y = referenceDate.getFullYear();
+    const m = referenceDate.getMonth();
+    const todayStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(referenceDate.getDate()).padStart(2, '0')}`;
+
+    const thisMonthCut = CreditCardAccount._formatCutDate(y, m, this.cutOffDay);
+    const schedLastCut = todayStr >= thisMonthCut
+      ? thisMonthCut
+      : CreditCardAccount._formatCutDate(y, m - 1, this.cutOffDay);
+    const schedNextCut = todayStr >= thisMonthCut
+      ? CreditCardAccount._formatCutDate(y, m + 1, this.cutOffDay)
+      : thisMonthCut;
+
+    let lastCutDate = this.statementCutDate || schedLastCut;
+    let nextCutDate = this.customNextCutDate || schedNextCut;
+
+    // Si ya pasamos la fecha de próximo corte guardada, el nuevo corte se cerró
+    const cycleRolled = Boolean(this.statementCutDate) && (
+      todayStr >= nextCutDate || schedLastCut > nextCutDate
+    );
+
+    if (cycleRolled) {
+      lastCutDate = schedLastCut;
+      nextCutDate = schedNextCut;
+    }
+
+    const nextCutExpenses = transactions
+      .filter((t) =>
+        t instanceof ExpenseTransaction &&
+        t.accountId === this.id &&
+        t.date > lastCutDate &&
+        t.date <= nextCutDate
+      )
+      .reduce((sum, t) => sum + t.amount, 0);
+
+    const nextCutRounded = Math.round(nextCutExpenses * 100) / 100;
+    const totalDebt = Math.max(0, this.balance);
+
+    if (!cycleRolled && this.statementBalance !== null) {
+      const toPayAtCutOff = Math.min(totalDebt, Math.max(0, Math.round(this.statementBalance * 100) / 100));
+      const nextCutAccumulated = Math.max(0, Math.round((totalDebt - toPayAtCutOff) * 100) / 100);
+      return {
+        lastCutDate,
+        nextCutDate,
+        toPayAtCutOff,
+        nextCutAccumulated,
+        isManual: true
+      };
+    }
+
+    const nextCutAccumulated = Math.min(totalDebt, nextCutRounded);
+    const toPayAtCutOff = Math.max(0, Math.round((totalDebt - nextCutAccumulated) * 100) / 100);
+
+    return { lastCutDate, nextCutDate, toPayAtCutOff, nextCutAccumulated, isManual: false };
+  }
+
+  /**
+   * Congela el valor del corte en la instancia cuando se cumple la fecha de corte.
+   * @param {Transaction[]} transactions
+   * @param {Date} [referenceDate]
+   * @returns {boolean} True si cambió el estado y debe guardarse en BD.
+   */
+  syncCutOffSnapshot(transactions = [], referenceDate = new Date()) {
+    const summary = this.getBillingSummary(transactions, referenceDate);
+    if (!this.statementCutDate) {
+      this.statementCutDate = summary.lastCutDate;
+      this.touch();
+      return true;
+    }
+    if (this.statementCutDate !== summary.lastCutDate) {
+      this.statementCutDate = summary.lastCutDate;
+      this.customNextCutDate = '';
+      this.statementBalance = summary.toPayAtCutOff;
+      this.touch();
+      return true;
+    }
+    return false;
   }
 }
 

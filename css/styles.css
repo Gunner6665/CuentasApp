@@ -699,6 +699,85 @@ body {
   font-size: 0.85rem;
 }
 
+/* Calculadora integrada en campos de monto */
+.input-calc-wrap {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.input-calc-wrap .form-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.calc-trigger-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.calc-card {
+  max-width: 330px;
+  padding: 16px;
+  text-align: left;
+}
+
+.calc-display {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  text-align: right;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.calc-key {
+  min-height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.calc-key.op {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.calc-key.eq {
+  background: var(--success);
+  color: #fff;
+  border-color: var(--success);
+}
+
+.calc-key.muted {
+  color: var(--text-muted);
+}
+
 .hidden {
   display: none !important;
 }

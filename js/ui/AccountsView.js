@@ -115,6 +115,7 @@ class AccountsView extends BaseView {
     const barClass = util >= 70 ? 'danger' : util >= 30 ? 'warning' : 'success';
     const available = card.getAvailableBalance();
     const netAvailable = Math.max(0, available - committedPlans);
+    const billing = card.getBillingSummary(state?.transactions || []);
     const digits = card.lastFour ? ` ••${card.lastFour}` : '';
 
     return `
@@ -137,6 +138,20 @@ class AccountsView extends BaseView {
 
         <div class="progress-track">
           <div class="progress-fill ${barClass}" style="width:${Math.min(100, util)}%"></div>
+        </div>
+
+        <div class="kpi-grid" style="margin-top:8px; gap:8px;">
+          <div class="kpi-box light" style="padding:7px 9px; cursor:pointer;" data-edit-cutoff="${this.escapeHTML(card.id)}" title="Toca para editar el corte">
+            <span class="item-sub" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>A pagar corte (${billing.lastCutDate.slice(5)})</span>
+              <span>✏️</span>
+            </span>
+            <strong class="amount-expense" style="font-size:0.86rem;">${this.formatMoney(billing.toPayAtCutOff, card.currency)}</strong>
+          </div>
+          <div class="kpi-box light" style="padding:7px 9px;">
+            <span class="item-sub" style="display:block;">Próx. corte (${billing.nextCutDate.slice(5)})</span>
+            <strong style="font-size:0.86rem;">${this.formatMoney(billing.nextCutAccumulated, card.currency)}</strong>
+          </div>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.76rem; gap:6px; flex-wrap:wrap;">
@@ -189,6 +204,13 @@ class AccountsView extends BaseView {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.app.modals.openAssociationInterestModal(btn.dataset.interestAcc);
+      });
+    });
+
+    container.querySelectorAll('[data-edit-cutoff]').forEach((box) => {
+      box.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.app.modals.openEditCutOffModal(box.dataset.editCutoff);
       });
     });
 

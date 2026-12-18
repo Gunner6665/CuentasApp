@@ -113,6 +113,20 @@ class FinanceApp {
       ...(rawSettings || {})
     };
     this.storageEstimate = estimate;
+    await this.syncCardCutOffs();
+  }
+
+  /** Congela automáticamente el saldo al corte en tarjetas cuya fecha de corte ya se cumplió */
+  async syncCardCutOffs() {
+    const updated = [];
+    this.accounts.forEach((acc) => {
+      if (acc instanceof CreditCardAccount && acc.syncCutOffSnapshot(this.transactions)) {
+        updated.push(acc);
+      }
+    });
+    if (updated.length > 0) {
+      await this.db.putMany('accounts', updated);
+    }
   }
 
   async seedDefaultsIfEmpty() {
@@ -343,6 +357,45 @@ class FinanceApp {
     this.renderCurrentView();
   }
 
+  async saveCardCutOff(cardId, payload) {
+    const card = this.getAccountById(cardId);
+    if (!(card instanceof CreditCardAccount)) return;
+
+    if (payload.resetAuto) {
+      card.statementBalance = null;
+      card.statementCutDate = '';
+      card.customNextCutDate = '';
+      card.touch();
+      await this.db.put('accounts', card);
+      this.showToast('Corte restablecido a cálculo automático');
+      this.renderCurrentView();
+      return;
+    }
+
+    card.statementBalance = Math.max(0, Number(payload.statementBalance) || 0);
+    card.statementCutDate = payload.statementCutDate || '';
+    card.customNextCutDate = payload.customNextCutDate || '';
+
+    if (payload.syncTotalDebt) {
+      const nextCutExpenses = this.transactions
+        .filter((t) =>
+          t instanceof ExpenseTransaction &&
+          t.accountId === card.id &&
+          t.date > card.statementCutDate &&
+          t.date <= card.customNextCutDate
+        )
+        .reduce((sum, t) => sum + t.amount, 0);
+      card.balance = Math.round((card.statementBalance + nextCutExpenses) * 100) / 100;
+    } else if (card.statementBalance > card.balance) {
+      card.balance = card.statementBalance;
+    }
+
+    card.touch();
+    await this.db.put('accounts', card);
+    this.showToast('Corte de tarjeta actualizado');
+    this.renderCurrentView();
+  }
+
   async saveTransaction(payload) {
     const accountsMap = new Map(this.accounts.map((a) => [a.id, a]));
     const existing = payload.id ? this.transactions.find((t) => t.id === payload.id) : null;
@@ -460,15 +513,35 @@ class FinanceApp {
     }
   }
 
-  async applyExtraPrincipalToPlan(planId, extraAmount) {
+  async applyExtraPrincipalToPlan(planId, extraAmount, sourceAccountId, payDate) {
     const plan = this.plans.find((p) => p.id === planId);
     if (!plan || extraAmount <= 0) return;
 
-    plan.extraPaidPrincipal += extraAmount;
+    const remaining = plan.getRemainingBalance();
+    const appliedAmount = Math.min(remaining, extraAmount);
+    plan.extraPaidPrincipal += appliedAmount;
     plan.touch();
     await this.db.put('plans', plan);
-    this.showToast('Abono anticipado aplicado al capital');
-    this.renderCurrentView();
+
+    if (sourceAccountId) {
+      const account = this.getAccountById(sourceAccountId);
+      const debitAmount = account
+        ? Account.convertCurrency(appliedAmount, plan.currency, account.currency, this.settings.exchangeRate || 510)
+        : appliedAmount;
+
+      await this.saveTransaction({
+        type: 'expense',
+        amount: Number(debitAmount.toFixed(2)),
+        date: payDate || new Date().toISOString().slice(0, 10),
+        accountId: sourceAccountId,
+        categoryId: 'cat_home',
+        description: `Abono anticipado · ${plan.name}`
+      });
+      this.showToast('Abono anticipado aplicado y descontado de la cuenta');
+    } else {
+      this.showToast('Abono anticipado aplicado al capital');
+      this.renderCurrentView();
+    }
   }
 
   async saveCategory(payload) {
